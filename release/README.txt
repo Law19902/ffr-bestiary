@@ -1,11 +1,11 @@
-FFR Bestiary 0.1.8 - a bestiary for FINAL FANTASY RESONANCE (Steam, PC)
+FFR Bestiary 0.1.9 - a bestiary for FINAL FANTASY RESONANCE (Steam, PC)
 =====================================================================
 
 Adds "Bestiary" to the main menu (above System): every enemy you have met, grouped by area, with the game's own
 scan (Libra) details once you have scanned it, its animated battle sprite, and where it can be found - with the
 world map on each area's page.
 
-Made for game version 1.0.1.0.
+Made for game version 1.0.2.0.
 
 
 REQUIREMENT: UE4SS (one-time setup)

@@ -39,11 +39,12 @@ end
 
 -- one timer for everything: the screen every 50 ms, the rest every second
 local ticks, wasLoading, hooked, hookTries = 0, nil, false, 0
+local sawLoading = true                                   -- a loading screen since the last store poll (start-up counts)
 local function tick()
     local l = loading()
     if DEV and l ~= wasLoading then log("loading " .. tostring(l)) end
     wasLoading = l
-    if l then return end
+    if l then sawLoading = true; return end
     -- The game function hook goes in here, on the game thread once the game is up, not when the mod starts: hooked
     -- from UE4SS's thread during start-up, all input was dead at the title on 4 of 10 launches (a player-style install,
     -- 25 Oct). The game pushes its title and menu screens through that function.
@@ -56,7 +57,8 @@ local function tick()
     if ticks % 20 == 0 then
         safe("menu", game.addMenuEntry)
         safe("menu name", game.localizeMenuEntry)
-        safe("store", store.poll)
+        safe("store", function() store.poll(sawLoading) end)   -- a new save object with no loading screen is no load
+        sawLoading = false
         safe("tracker", tracker.poll)
     end
     local t2 = os.clock()

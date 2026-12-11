@@ -38,6 +38,12 @@ function M.saveData()
     if valid(sd) and #sd.unitList > 0 then return sd end
 end
 
+-- the save's main story progress (the value the map tiles key on), or nil
+function M.storyProgress(sd)
+    local ok, p = pcall(function() return sd.Progress.Progress[1] end)
+    return ok and tonumber(p) or nil
+end
+
 -- ticks of the loaded save's timestamp; slot summaries carry the same value
 function M.savedTicks(sd)
     local ok, t = pcall(function() return sd.Player.SavedDateTime.Ticks end)
@@ -262,20 +268,53 @@ function M.localizeMenuEntry()
     print("[FFRBestiary] menu name for language " .. tostring(lang) .. "\n")
 end
 
--- the open Bestiary screen (the host layout under the main menu, activated), or nil. The menu pools the widget, so
--- the one found last is checked first; the object search (slow) runs every third call (0.3 s) otherwise.
+-- The main menu's current scene tag (from its view model), or nil when it can't be read. Other mods open the same
+-- Help layout under the main menu for their own pages (MogHub; ShizuDesu's report, 21 Nov), so an activated host
+-- alone doesn't mean the Bestiary is open: the scene says whose page it is.
+local vmMenu
+function M.currentScene()
+    if not valid(vmMenu) then vmMenu = FindFirstOf("CPP_VM_MainMenu") end
+    if not valid(vmMenu) then return nil end
+    local function usable(t) return t ~= nil and t ~= "" and t ~= "None" end
+    local ok, tag = pcall(function() return vmMenu:GetCurrentScene().TagName:ToString() end)
+    if ok and usable(tag) then return tag end
+    ok, tag = pcall(function()                            -- fallback: the top of the view model's scene stack
+        local stack = vmMenu.SceneDataStack
+        local n = #stack
+        return n > 0 and stack[n].TagName:ToString() or nil
+    end)
+    if ok and usable(tag) then return tag end
+end
+
+-- false only when the main menu's scene is readable and is not the Bestiary's (unreadable: the 0.1.8 behaviour)
+local lastSceneLogged = false
+function M.isBestiaryScene()
+    local scene = M.currentScene()
+    if scene ~= lastSceneLogged then                      -- one log line per change, so a player log shows it works
+        lastSceneLogged = scene
+        print("[FFRBestiary] menu scene: " .. tostring(scene) .. "\n")
+    end
+    return scene == nil or scene == M.SCENE_TAG
+end
+
+-- the open Bestiary screen (the host layout under the main menu, activated, while the menu's scene is the
+-- Bestiary's), or nil. The menu pools the widget, so the one found last is checked first; the object search (slow)
+-- runs every third call (0.3 s) otherwise.
 local lastHost, calls = nil, 0
 function M.openHost()
     if valid(lastHost) then
         local ok, active = pcall(function() return lastHost:IsActivated() end)
-        if ok and active then return lastHost end
+        if ok and active then
+            if M.isBestiaryScene() then return lastHost end
+            return nil                                    -- the same pooled layout showing another mod's page
+        end
     end
     calls = calls + 1
     if calls % 3 ~= 0 then return nil end
     for _, w in ipairs(FindAllOf(M.HOST_CLASS) or {}) do
         if valid(w) and w:GetFullName():find(M.HOST_PARENT, 1, true) then
             local ok, active = pcall(function() return w:IsActivated() end)
-            if ok and active then lastHost = w; return w end
+            if ok and active and M.isBestiaryScene() then lastHost = w; return w end
         end
     end
 end

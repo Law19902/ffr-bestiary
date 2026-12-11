@@ -433,7 +433,7 @@ end
 -- (players asked for these to be completable, 25 Oct). The prologue's event fights on the Battlefield (their later
 -- versions, the Battlefield's random encounters, Shock Trooper and Iron Giant are "(5章)" chapter-5 units that can
 -- be scanned) and the Earth Shrine boss. From extracted/locations.json: event-only on the Battlefield, plus Belmodar.
--- Also story fights that end in a cutscene, which the save never records (neither scan nor kill: Lyndon's saves have
+-- Also story fights that end in a cutscene, which the save never records (neither scan nor kill: our test saves have
 -- both at 0 well past them): Umbra in the burning castle (DT_BattleGroup 9001, a scripted loss; sixcandy, 27 Oct)
 -- and Evan (9028; Phruler, 27 Oct). the chapter-6 boss at Sanctissimus Shrine (units 419 / 2069, groups 9042 / 9043, the same scripted-result flags as
 -- Evan's; both his units appear in no other fight, so it can't be redone): YuukoShionji, 5 Nov, a chapter-6 fight
@@ -1014,10 +1014,27 @@ end
 
 -- extras on list rows, added once to each (recycled) entry widget: the scanned check on enemy rows and the
 -- right-aligned count on area headers
+-- A cached row's widgets are reused only if every one is still alive. (Checking only the box let a freed face image
+-- through: ShizuDesu's crash dumps with MogHub, 21 Nov, ui.lua decorate() extra.face:SetVisibility.)
+local function extraAlive(x)
+    if not (valid(x.box) and valid(x.count) and valid(x.icon) and valid(x.scanned) and valid(x.countBox)
+        and valid(x.scanBox) and valid(x.gap)) then return false end
+    if x.indentSlot and not valid(x.indentSlot) then return false end
+    if x.face and not (valid(x.face) and valid(x.faceBox) and valid(x.faceSlot)) then return false end
+    if x.title and not valid(x.title) then return false end
+    return true
+end
 local function decorate(w, i)
-    local key = w:GetAddress()
+    -- keyed by full name, which is unique per object: a freed row's address can be handed to a new row, which then
+    -- picked up the old row's cached (freed) widgets
+    local key = w:GetFullName()
     local extra = ui.entryIcons[key]
-    if not extra or not valid(extra.box) then
+    if extra and not extraAlive(extra) then
+        pcall(function() if valid(extra.box) then extra.box:RemoveFromParent() end end)
+        ui.entryIcons[key] = nil
+        extra = nil
+    end
+    if not extra then
         local button = w.WidgetTree.RootWidget                           -- WBP_LeftLineButton_C
         local overlay = valid(button) and find(button.WidgetTree.RootWidget, "Overlay_0")
         if not overlay then return end
@@ -1056,7 +1073,7 @@ local function decorate(w, i)
             line:AddChildToHorizontalBox(title):SetVerticalAlignment(2)
             extra.title = title
         end
-        extra.indentSlot = indentSlot
+        extra.indentSlot = valid(indentSlot) and indentSlot or nil   -- kept only if real (extraAlive checks it)
         ui.entryIcons[key] = extra
     end
     local r = rows[i]
@@ -1196,6 +1213,9 @@ local function hookEntries()
     local ok, err = pcall(function()
         RegisterHook("/Game/UI/MainMenu/Help/Widget/WBP_HelpEntry.WBP_HelpEntry_C:OnListItemObjectSet", function(self, item)
             if not host or not ui or not ui.entryIcons then return end
+            -- between the Bestiary closing and the next poll (up to 50 ms) another mod's page in the same pooled
+            -- layout could get our extras: only while the menu's scene is the Bestiary's
+            if not game.isBestiaryScene() then return end
             pcall(function()
                 local w, it = self:get(), item:get()
                 if valid(w) and valid(it) and w:GetFullName():find(game.HOST_PARENT, 1, true) then
@@ -1228,6 +1248,9 @@ function M.poll()
         return
     end
     ticks = ticks + 1
+    if ticks % 200 == 0 then                              -- rows the list has freed (now keyed by full name)
+        for k, x in pairs(ui.entryIcons) do if not valid(x.box) then ui.entryIcons[k] = nil end end
+    end
     local c0 = os.clock()
     if pendingRefresh then local r = pendingRefresh; pendingRefresh = nil; pcall(refresh, r ~= true and r or shown) end
     if pendingConfirm then local r = pendingConfirm; pendingConfirm = nil; pcall(confirmed, r ~= true and r or nil) end

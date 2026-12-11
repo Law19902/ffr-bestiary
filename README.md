@@ -6,7 +6,7 @@ A bestiary for **FINAL FANTASY RESONANCE** (Steam, PC). It adds a **Bestiary** p
 you have met, grouped by area, with the game's own scan (Libra) details once you have scanned it, its animated
 battle sprite, and where it can be found, with the world map on each area's page.
 
-**Latest: 0.1.8** (10 Nov 2026), for game version 1.0.1.0. See [What's new](#whats-new).
+**Latest: 0.1.9** (11 Dec 2026), for game version 1.0.2.0. See [What's new](#whats-new).
 
 > Bug reports and suggestions are very welcome in [Issues](../../issues) or on the
 > [Nexus page](https://www.nexusmods.com/finalfantasyresonance/mods/88).
@@ -39,7 +39,7 @@ If you enjoy the mod and want to support more like it: [Patreon](https://www.pat
 - Works with controller and keyboard; uses the game's own fonts, panels and icons
 
 ## Install
-Download `FFRBestiary-0.1.8.zip` from [Nexus Mods](https://www.nexusmods.com/finalfantasyresonance/mods/88) or
+Download `FFRBestiary-0.1.9.zip` from [Nexus Mods](https://www.nexusmods.com/finalfantasyresonance/mods/88) or
 [Releases](../../releases). There are no scripts or programs in it: you install [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS)
 once yourself, then extract the zip into your game folder.
 
@@ -72,6 +72,10 @@ game's own menu table).
 
 ## What's new
 Full notes for each version are on the [Releases](../../releases) page.
+- **0.1.9**: works on game update 1.0.2.0; should fix a crash with MogHub and other mods that use the Help screen
+  layout (thanks ShizuDesu; not yet tested with MogHub itself, please report if it still happens); a save made mid-play
+  by an auto-save mod should no longer drop the enemies met since your last save (please confirm); prologue enemies count as seen once you're past the prologue; Crimson Pot and Azure Pot are no longer
+  listed in Sanctissimus Shrine (thanks RaifRedacted).
 - **0.1.8**: enemies are listed under every place they can be found and show there once you have met them
   anywhere (a place appears once you have been there); summon trials and world-map quest fights placed where they
   happen (Titan, Shiva, Ifrit, Odin's Shadow, Poison Flora, Adamandelion and more); refights from the ReFight Boss mod

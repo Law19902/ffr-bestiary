@@ -127,7 +127,9 @@ bgroups = {v['ID']: v['UnitIdList'] for v in rows(DT + '/Encount/DT_BattleGroup.
 encount_tables = {}
 for f in glob.glob(DT + '/Encount/*/DT_*_Encount.json'):
     encount_tables['/Game/Datatable/Encount/' + os.path.relpath(f, DT + '/Encount').replace(os.sep, '/')[:-5]] = \
-        [r['battleGroupId'] for r in rows(f).values()]
+        [r['battleGroupId'] for r in rows(f).values() if r.get('encountRatio', 1) != 0]
+# encountRatio 0 = never rolled: the only such rows (game 1.0.2.0) are Crimson Pot 6047 / Azure Pot 6048 in
+# Sanctissimus Shrine's DT_08Gro_Dng_43_Encount, where players meet only the Violet Pot (RaifRedacted, 25 Nov)
 
 bg_rows = {v['ID']: v for v in rows(DT + '/Encount/DT_BattleGroup.json').values()}
 group_areas = collections.defaultdict(lambda: collections.defaultdict(set))   # battle group -> area -> {source kinds}

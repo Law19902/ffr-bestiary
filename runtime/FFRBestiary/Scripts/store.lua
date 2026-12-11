@@ -36,6 +36,7 @@ end
 -- gives them, among the areas visited; their locations stay ??? until met again), and the maps the save marks as
 -- visited (Map.perMapSaveDataMap[mapId].bIsVisited) count as visited areas, with the world-map island they are on.
 local enemyIds
+local PROLOGUE_UNITS, PAST_PROLOGUE = { 1, 278, 90, 412, 445 }, 1010   -- see below
 function M.seedFromSave(sd, records)
     if next(records or {}) == nil then return end         -- title screen / new game: nothing saved yet
     if not enemyIds then
@@ -47,6 +48,20 @@ function M.seedFromSave(sd, records)
         if enemyIds[id] and not M.units[id] then
             local ok, known = pcall(function() return r.IsAnalyzed or (r.defeatNum or 0) > 0 end)
             if ok and known then M.units[id] = { seen = true, seenAreas = {}, fromSave = true }; n = n + 1 end
+        end
+    end
+    -- The prologue's fights on the Battlefield are never recorded in the save (Soldier 1, Magitek Armor 90, Cutting
+    -- Edge Magitek Weapon 412: defeat 0 and not analyzed on a late-game save, 10 Dec), so a Bestiary installed later
+    -- showed them as ??? (RaifRedacted, 25 Nov). Decided 10 Dec: they count as seen once the player is past the
+    -- prologue. Units: DT_BattleGroup 9057 (1, 278), 9058 (90), 9915 (412), 9059 (445), from events C01_001B / D / F;
+    -- story progress 1010 is set by C01_002_01, the first event after those fights (1005 = their start, C01_001A).
+    -- Shock Trooper 278 and Iron Giant 445 are the prologue versions; their chapter-5 forms can still be scanned.
+    local progress = game.storyProgress(sd)
+    if progress and progress >= PAST_PROLOGUE then
+        for _, id in ipairs(PROLOGUE_UNITS) do
+            if not M.units[id] then
+                M.units[id] = { seen = true, seenAreas = { [BATTLEFIELD] = true }, fromSave = true }; n = n + 1
+            end
         end
     end
     local function visit(a) if a and not M.visited[a] then M.visited[a] = true; v = v + 1 end end
@@ -165,19 +180,33 @@ end
 
 -- Follow the game's saves: a new save object means a load (or a new game); the same object with a new timestamp
 -- means the game just saved. Either way the timestamp names the slot.
-local lastObj, lastTicks, pendingSave
-function M.poll()
+-- A load always goes through a loading screen, and this poll never runs during one (main.lua). A save object
+-- replaced with no loading screen since the last poll, at the same story progress, is not a load: another mod's
+-- save (ProGyGy's log, 15 Nov: FFR_BattleAutoSave after a battle, then "slot 0: loaded 175 units"). Reloading the
+-- slot's file there dropped everything seen since the last save, though play went on. Such a replacement keeps this
+-- session's progress and counts as a save when its timestamp is new.
+local lastObj, lastTicks, lastProgress, pendingSave
+function M.poll(sawLoading)
     local sd = game.saveData()
     if not sd then return end
     -- the object's full name has a unique number: a new save object allocated where the old one was still differs
     local obj, ticks = sd:GetFullName(), game.savedTicks(sd)
+    local progress = game.storyProgress(sd)
     if obj ~= lastObj then
-        lastObj, lastTicks, pendingSave = obj, ticks, nil
-        M.load(game.slotForTicks(ticks))
+        local midPlay = lastObj ~= nil and not sawLoading and progress ~= nil and progress == lastProgress
+        if midPlay then
+            log("save object replaced without a loading screen (another mod's save?): progress kept")
+            lastObj = obj
+            if ticks ~= lastTicks then lastTicks, pendingSave = ticks, ticks end
+        else
+            lastObj, lastTicks, pendingSave = obj, ticks, nil
+            M.load(game.slotForTicks(ticks))
+        end
         M.seedFromSave(sd, game.records(sd))
     elseif ticks ~= lastTicks then
         lastTicks, pendingSave = ticks, ticks
     end
+    lastProgress = progress
     if pendingSave then                                  -- the slot summary may update a moment after the save
         local slot = game.slotForTicks(pendingSave)
         if slot then M.save(slot, game.records(sd)); pendingSave = nil end

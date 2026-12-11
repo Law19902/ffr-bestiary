@@ -2,7 +2,7 @@
 
 Reads extracted/locations.json (tools/build_locations.py) and the dumped tables.
 Writes data/bestiary_data.json:
-  entries     one per in-game enemy name (Lyndon, 24 Oct: fold units sharing a name). units[0] is the entry's main
+  entries     one per in-game enemy name (fold units sharing a name). units[0] is the entry's main
               unit (lowest SortId); areas are area keys. An entry is listed only if some unit in it has an area.
               maybe: areas reached only through a stage several areas lead into (listed there once seen there)
   areas       area key -> {table, key} of its display name (resolved by the game at runtime)
@@ -116,8 +116,10 @@ def scan_data(v):
 stats = {str(u): scan_data(units[u]) for e in entries for u in e['units']}
 
 # each listed unit's face icon (the battle timeline's), by its FaceIconId in DA_UnitIcon_Timeline
-face_map = {int(x['Key']): x['Value']['AssetPathName'] for x in json.load(open(
-    X + '/json/Datatable/UI/Unit/Asset/DA_UnitIcon_Timeline.json', encoding='utf8'))['Properties']['assetMap']}
+icon_asset = json.load(open(X + '/json/Datatable/UI/Unit/Asset/DA_UnitIcon_Timeline.json', encoding='utf8'))
+if isinstance(icon_asset, list):          # `ffr-dump tree` writes a list of exports, `ffr-dump json` the object
+    icon_asset = next(o for o in icon_asset if o.get('Name') == 'DA_UnitIcon_Timeline')
+face_map = {int(x['Key']): x['Value']['AssetPathName'] for x in icon_asset['Properties']['assetMap']}
 faces = {str(u): face_map[units[u]['FaceIconId']] for e in entries for u in e['units'] if units[u].get('FaceIconId') in face_map}
 bounds = json.load(open(X + '/sprite_bounds.json', encoding='utf8'))
 sprite_size = {p: bounds[p] for p in sorted(set(sprites.values())) if p in bounds}
